@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String   @id @default(cuid())
+  clerkId     String   @unique
+  email       String   @unique
+  username    String?  @unique
+  displayName String?
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  collections Collection[]
+  binders     Binder[]
+  preferences UserPreferences?
+
+  @@index([clerkId])
+}
+
+model UserPreferences {
+  id               String        @id @default(cuid())
+  userId           String        @unique
+  currency         String        @default("USD")
+  defaultCondition CardCondition @default(NEAR_MINT)
+  showFoilPrices   Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards CollectionCard[]
+
+  @@index([userId])
+}
+
+model Binder {
+  id          String     @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  type        BinderType @default(BINDER)
+  color       String?
+  icon        String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards BinderCard[]
+
+  @@index([userId])
+}
+
+model CollectionCard {
+  id            String        @id @default(cuid())
+  collectionId  String
+  scryfallId    String
+  quantity      Int           @default(1)
+  foilQuantity  Int           @default(0)
+  condition     CardCondition @default(NEAR_MINT)
+  language      String        @default("en")
+  purchasePrice Decimal?      @db.Decimal(10, 2)
+  notes         String?
+  addedAt       DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  collection  Collection   @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  card        Card         @relation(fields: [scryfallId], references: [scryfallId])
+  binderCards BinderCard[]
+
+  @@unique([collectionId, scryfallId, condition, language])
+  @@index([collectionId])
+  @@index([scryfallId])
+}
+
+model BinderCard {
+  id               String   @id @default(cuid())
+  binderId         String
+  collectionCardId String
+  position         Int?
+  addedAt          DateTime @default(now())
+
+  binder         Binder         @relation(fields: [binderId], references: [id], onDelete: Cascade)
+  collectionCard CollectionCard @relation(fields: [collectionCardId], references: [id], onDelete: Cascade)
+
+  @@unique([binderId, collectionCardId])
+  @@index([binderId])
+}
+
+model Card {
+  scryfallId      String    @id
+  oracleId        String?
+  name            String
+  setCode         String
+  setName         String
+  collectorNumber String
+  rarity          String
+  imageUri        String?
+  imageUriSmall   String?
+  imageUriLarge   String?
+  manaCost        String?
+  typeLine        String?
+  oracleText      String?
+  power           String?
+  toughness       String?
+  colors          String[]
+  colorIdentity   String[]
+  keywords        String[]
+  legalities      Json?
+  artist          String?
+  flavorText      String?
+  releasedAt      DateTime?
+  priceUsd        Decimal?  @db.Decimal(10, 2)
+  priceUsdFoil    Decimal?  @db.Decimal(10, 2)
+  priceEur        Decimal?  @db.Decimal(10, 2)
+  priceTix        Decimal?  @db.Decimal(10, 2)
+  scryfallUri     String?
+  lastPricedAt    DateTime?
+  cachedAt        DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  collectionCards CollectionCard[]
+  priceHistory    CardPriceHistory[]
+
+  @@index([name])
+  @@index([setCode])
+  @@index([oracleId])
+}
+
+model CardPriceHistory {
+  id           String   @id @default(cuid())
+  scryfallId   String
+  priceUsd     Decimal? @db.Decimal(10, 2)
+  priceUsdFoil Decimal? @db.Decimal(10, 2)
+  recordedAt   DateTime @default(now())
+
+  card Card @relation(fields: [scryfallId], references: [scryfallId], onDelete: Cascade)
+
+  @@index([scryfallId])
+  @@index([recordedAt])
+}
+
+enum CardCondition {
+  MINT
+  NEAR_MINT
+  LIGHTLY_PLAYED
+  MODERATELY_PLAYED
+  HEAVILY_PLAYED
+  DAMAGED
+}
+
+enum BinderType {
+  BINDER
+  DECK_BOX
+  FOLDER
+  WISHLIST
+}
